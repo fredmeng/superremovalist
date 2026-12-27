@@ -1332,7 +1332,16 @@
         lblFooterEmail: 'Email:',
         lblFooterAddress: 'Address:',
         footerQuickLinks: 'Quick Navigation',
-        btnScrollTop: '↑ Scroll to Top'
+        btnScrollTop: '↑ Scroll to Top',
+        quoteReadyTitle: '✓ Quote Email Ready — Opening Your Mail Client',
+        quoteNoClientHint: 'If no mail app opens, copy the quote below or use webmail:',
+        btnCopyQuote: 'Copy Quote Details',
+        btnCopiedQuote: '✓ Copied',
+        linkMailto: 'Open Mail App',
+        linkGmail: 'Open in Gmail',
+        linkOutlook: 'Open in Outlook',
+        linkYahoo: 'Open in Yahoo Mail',
+        linkYahoo: 'Open in Yahoo Mail'
       },
       zh: {
         topBarRoute: '悉尼本地与跨州搬家 • 15年+ 丰富经验',
@@ -1414,7 +1423,16 @@
         lblFooterEmail: '邮箱:',
         lblFooterAddress: '地址:',
         footerQuickLinks: '快速导航',
-        btnScrollTop: '↑ 返回顶部'
+        btnScrollTop: '↑ 返回顶部',
+        quoteReadyTitle: '✓ 报价邮件已生成，正在尝试打开您的邮件程序',
+        quoteNoClientHint: '若未弹出邮件软件，可复制下方报价内容或改用网页邮箱：',
+        btnCopyQuote: '复制报价内容',
+        btnCopiedQuote: '✓ 已复制',
+        linkMailto: '打开邮件客户端',
+        linkGmail: '在 Gmail 中打开',
+        linkOutlook: '在 Outlook 网页版打开',
+        linkYahoo: '在 Yahoo 邮箱中打开',
+        linkYahoo: '在 Yahoo 邮箱中打开'
       }
     };
 
@@ -1688,6 +1706,9 @@
       }
 
       renderTestimonials();
+      if (window.__lastQuoteRender) {
+        window.__lastQuoteRender();
+      }
     }
 
     // Mobile drawer controls
@@ -1768,6 +1789,40 @@
       return `mailto:info@superremovalist.com.au?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyLines.join('\r\n'))}`;
     }
 
+    function buildQuotePlainText(data) {
+      const subject = `Free Moving Quote Request - ${data.name} (${data.moveType}: ${data.from} to ${data.to})`;
+      return [
+        'To: info@superremovalist.com.au',
+        `Subject: ${subject}`,
+        `Name: ${data.name}`,
+        `Email: ${data.email}`,
+        `Phone: ${data.phone}`,
+        `Move Type: ${data.moveType}`,
+        `Home Size / Load: ${data.homeSize}`,
+        `From: ${data.from}`,
+        `To: ${data.to}`,
+        `Preferred Date: ${data.preferredDate}`,
+        `Additional Notes: ${data.notes || 'None'}`
+      ].join('\n');
+    }
+
+    async function copyTextWithFallback(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    }
+
     // Escape HTML for safe summary rendering
     function escapeHtml(value) {
       return String(value)
@@ -1817,41 +1872,54 @@
         notes
       });
 
+const plainText = buildQuotePlainText({
+        name,
+        email: email || 'Not provided',
+        phone: phone || 'Not provided',
+        moveType,
+        homeSize,
+        from,
+        to,
+        preferredDate,
+        notes
+      });
+
+      const subject = `Free Moving Quote Request - ${name} (${moveType}: ${from} to ${to})`;
+      const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent('info@superremovalist.com.au')}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(plainText)}`;
+      const outlookUrl = `https://outlook.live.com/owa/?path=/mail/action/compose&to=${encodeURIComponent('info@superremovalist.com.au')}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(plainText)}`;
+      const yahooUrl = `https://compose.mail.yahoo.com/?to=${encodeURIComponent('info@superremovalist.com.au')}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(plainText)}`;
+      const t = translations[currentLang];
+
       feedback.className = 'rounded-xl p-4 text-xs sm:text-sm bg-sage-light border border-sage/30 text-ink space-y-2';
-      if (currentLang === 'zh') {
-        feedback.innerHTML = `
-          <div class="font-bold text-sage">✓ 报价邮件已生成，正在尝试打开您的邮件程序</div>
-          <div class="text-xs space-y-0.5 text-ink/90">
-            <div><strong>收件人：</strong>info@superremovalist.com.au</div>
-            <div><strong>姓名 / 电话 / 邮箱：</strong>${escapeHtml(name)} • ${escapeHtml(phone || '未填写')} • ${escapeHtml(email || '未填写')}</div>
-            <div><strong>类型 / 规模：</strong>${escapeHtml(moveType)} • ${escapeHtml(homeSize)}</div>
-            <div><strong>路线 / 日期：</strong>${escapeHtml(from)} → ${escapeHtml(to)}（${escapeHtml(preferredDate)}）</div>
-            ${notes ? `<div><strong>备注：</strong>${escapeHtml(notes)}</div>` : ''}
-          </div>
-          <div class="pt-1">
-            <a href="${escapeHtml(mailtoUrl)}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sage text-white font-semibold text-xs hover:bg-sage-mid transition">
-              点击此处打开预填邮件
-            </a>
-          </div>
-        `;
-      } else {
-        feedback.innerHTML = `
-          <div class="font-bold text-sage">✓ Quote Email Ready — Opening Your Mail Client</div>
-          <div class="text-xs space-y-0.5 text-ink/90">
-            <div><strong>To:</strong> info@superremovalist.com.au</div>
-            <div><strong>Name:</strong> ${escapeHtml(name)} (${escapeHtml(email || 'No email')} • ${escapeHtml(phone || 'No phone')})</div>
-            <div><strong>Move Type &amp; Size:</strong> ${escapeHtml(moveType)} • ${escapeHtml(homeSize)}</div>
-            <div><strong>Route &amp; Date:</strong> ${escapeHtml(from)} → ${escapeHtml(to)} on ${escapeHtml(preferredDate)}</div>
-            ${notes ? `<div><strong>Notes:</strong> ${escapeHtml(notes)}</div>` : ''}
-          </div>
-          <div class="pt-1">
-            <a href="${escapeHtml(mailtoUrl)}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sage text-white font-semibold text-xs hover:bg-sage-mid transition">
-              Open Pre-Filled Email to info@superremovalist.com.au
-            </a>
-          </div>
-        `;
-      }
+      feedback.innerHTML = `
+        <div class="font-bold text-sage">${escapeHtml(t.quoteReadyTitle)}</div>
+        <div class="text-xs space-y-0.5 text-ink/90">
+          <div><strong>To:</strong> info@superremovalist.com.au</div>
+          <div><strong>${escapeHtml(name)}</strong> • ${escapeHtml(phone || '-')} • ${escapeHtml(email || '-')}</div>
+          <div>${escapeHtml(moveType)} • ${escapeHtml(homeSize)}</div>
+          <div>${escapeHtml(from)} → ${escapeHtml(to)} (${escapeHtml(preferredDate)})</div>
+          ${notes ? `<div>${escapeHtml(notes)}</div>` : ''}
+        </div>
+        <div class="text-[11px] text-muted pt-1">${escapeHtml(t.quoteNoClientHint)}</div>
+        <div class="pt-1 flex flex-wrap gap-2">
+          <button type="button" id="btn-copy-quote" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-ink text-white font-semibold text-xs hover:bg-ink/90 transition cursor-pointer">
+            ${escapeHtml(t.btnCopyQuote)}
+          </button>
+          <a href="${escapeHtml(mailtoUrl)}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sage text-white font-semibold text-xs hover:bg-sage-mid transition">${escapeHtml(t.linkMailto)}</a>
+          <a href="${escapeHtml(gmailUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-ink/15 text-ink font-semibold text-xs hover:bg-sand transition">${escapeHtml(t.linkGmail)}</a>
+          <a href="${escapeHtml(outlookUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-ink/15 text-ink font-semibold text-xs hover:bg-sand transition">${escapeHtml(t.linkOutlook)}</a>
+          <a href="${escapeHtml(yahooUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-ink/15 text-ink font-semibold text-xs hover:bg-sand transition">${escapeHtml(t.linkYahoo)}</a>
+        </div>
+      `;
       feedback.classList.remove('hidden');
+
+      const copyBtn = document.getElementById('btn-copy-quote');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', async () => {
+          const ok = await copyTextWithFallback(plainText);
+          if (ok) copyBtn.textContent = translations[currentLang].btnCopiedQuote;
+        });
+      }
 
       window.location.href = mailtoUrl;
     }
